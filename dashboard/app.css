@@ -338,6 +338,34 @@ tbody td:last-child { padding-right: 26px; }
 .lane.route { color: #c4b5fd; background: rgba(196,181,253,.10); border-color: rgba(196,181,253,.26); }
 .lane.receipt { color: #fcd34d; background: rgba(252,211,77,.10); border-color: rgba(252,211,77,.26); }
 .lane.company { color: #fca5a5; background: rgba(252,165,165,.10); border-color: rgba(252,165,165,.26); }
+
+/* ---------- the verdict cell ---------- */
+
+.c-verdict { width: 96px; }
+.verdict {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  letter-spacing: .03em;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+.verdict.worth-it { color: #6ee7b7; background: rgba(110,231,183,.10); border-color: rgba(110,231,183,.30); }
+.verdict.marginal { color: #fcd34d; background: rgba(252,211,77,.10); border-color: rgba(252,211,77,.28); }
+.verdict.skip { color: #94a3b8; background: rgba(148,163,184,.10); border-color: rgba(148,163,184,.24); }
+
+/* ---------- the integrity bar ---------- */
+
+.c-integrity { width: 74px; }
+.ibar { height: 5px; border-radius: 3px; background: rgba(148,163,184,.18); overflow: hidden; }
+.ifill { height: 100%; background: #6ee7b7; }
+.ifill.part { background: #fcd34d; }
+
+/* ---------- the verdict block ---------- */
+
+.vbox { border: 1px solid var(--line, rgba(148,163,184,.20)); border-radius: 10px; padding: 12px 14px; background: rgba(148,163,184,.04); }
+.vnote { margin: 0 0 10px; font-size: 13px; line-height: 1.5; color: var(--text, #e2e8f0); }
 .up { color: var(--up); }
 .down { color: var(--down); }
 

@@ -44,6 +44,12 @@ export interface FitResult {
   r2: number;
   /** Leave-one-out R^2: the fit's accuracy on a row it did not see. */
   loocv_r2: number;
+  /**
+   * Two-fold held-out: the labelled rows split in half by a stable hash of the slug, each half
+   * fitted on the other and scored on the half it did not see. Two numbers, both out-of-sample,
+   * which is the strongest evidence a small labelled set can give.
+   */
+  two_fold: { a_to_b: number; b_to_a: number; n_a: number; n_b: number };
   /** The labelled rows' log mcap, kept so the page can plot actual against predicted. */
   points: Array<{ slug: string; name: string; actual: number; predicted: number }>;
   /** Each category's shrunk intercept. */
@@ -187,6 +193,46 @@ export function fitModel(snapshot: Snapshot, model: ModelConstants = MODEL): Fit
   }
   intercepts.sort((a, b) => b.n - a.n || (a.category < b.category ? -1 : 1));
 
+  // Two-fold held-out. The split is by a stable hash of the slug, so it is the same split on
+  // every run and on every machine: no clock, no unseeded randomness.
+  const side = new Map<string, number>();
+  rows.forEach((r, i) => {
+    let h = 2166136261;
+    for (let c = 0; c < r.slug.length; c++) {
+      h ^= r.slug.charCodeAt(c);
+      h = Math.imul(h, 16777619);
+    }
+    side.set(r.slug, (h >>> 0) % 2);
+  });
+  const idxA: number[] = [];
+  const idxB: number[] = [];
+  rows.forEach((r, i) => (side.get(r.slug) === 0 ? idxA : idxB).push(i));
+
+  const half = (train: number[], test: number[]): number => {
+    if (train.length < k || test.length === 0) return 0;
+    const b = ridge(train.map((i) => rows[i]), bestLambda, k);
+    let ssRes = 0;
+    let ssTot = 0;
+    const mean = test.reduce((s, i) => s + rows[i].log_mcap, 0) / test.length;
+    for (const i of test) {
+      const r = rows[i];
+      let pred = 0;
+      for (let j = 0; j < k; j++) pred += b[j] * r.features[j];
+      const d = r.log_mcap - pred;
+      ssRes += d * d;
+      const t = r.log_mcap - mean;
+      ssTot += t * t;
+    }
+    return ssTot === 0 ? 0 : 1 - ssRes / ssTot;
+  };
+
+  const twoFold = {
+    a_to_b: round4(half(idxA, idxB)),
+    b_to_a: round4(half(idxB, idxA)),
+    n_a: idxA.length,
+    n_b: idxB.length,
+  };
+
   return {
     coefficients: {
       b0: round4(coef[0]),
@@ -204,6 +250,7 @@ export function fitModel(snapshot: Snapshot, model: ModelConstants = MODEL): Fit
       return pred;
     })),
     loocv_r2: round4(Number.isFinite(bestLo) ? bestLo : 0),
+    two_fold: twoFold,
     points: points.sort((a, b) => a.actual - b.actual || (a.slug < b.slug ? -1 : 1)),
     intercepts,
   };

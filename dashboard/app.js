@@ -95,6 +95,13 @@
 
   $('model-name').textContent = M.name || (top ? top.score.model : '—');
 
+  var tf = M.two_fold;
+  if (tf) {
+    $('model-factors').textContent =
+      'held-out R² ' + (tf.a_to_b).toFixed(3) + ' (A→B, n=' + tf.n_a + ') · ' +
+      (tf.b_to_a).toFixed(3) + ' (B→A, n=' + tf.n_b + ') · LOO ' + (M.loocv_r2 || 0).toFixed(3);
+  }
+
   if (M.coefficients) {
     var c = M.coefficients;
     $('model-factors').textContent =
@@ -108,11 +115,11 @@
   srcEl.textContent = 'source: ' + D.source;
 
   var stats = [
-    ['Protocols ranked', String(rows.length), 'no token recorded'],
+    ['Protocols ranked', String(rows.length), 'every lane, one fitted model'],
     ['Labelled rows fitted', String(M.n_labelled || 0), 'of ' + (M.n_total || 0) + ' protocols'],
-    ['Fit R² / LOOCV', (M.r2 || 0).toFixed(3) + ' / ' + (M.loocv_r2 || 0).toFixed(3), 'leave-one-out, held out'],
+    ['Fit R² / two-fold', (M.r2 || 0).toFixed(3) + ' / ' + ((M.two_fold ? (M.two_fold.a_to_b + M.two_fold.b_to_a) / 2 : 0).toFixed(3)), 'mean held-out, both directions'],
     ['Total implied value', money(totalImplied), 'the board\'s own claim'],
-    ['Top implied value', top ? money(top.implied_value_usd) : '—', top ? top.name + ' · p=' + top.launch_probability.toFixed(2) + ' → ' + money(top.expected_value_usd) : '']
+    ['Top implied value', top ? money(top.implied_value_usd) : '—', top ? top.name + ' · ' + top.verdict.kind + ' · p=' + top.launch_probability.toFixed(2) : '']
   ];
 
   var statBox = $('stats');
@@ -254,6 +261,19 @@
       tdE.appendChild(el('span', 'num exp', money(r.expected_value_usd)));
       tr.appendChild(tdE);
 
+      var tdV = el('td', 'c-verdict');
+      tdV.appendChild(el('span', 'verdict ' + r.verdict.kind.replace(/ /g, '-'), r.verdict.kind));
+      tr.appendChild(tdV);
+
+      var tdI = el('td', 'c-integrity');
+      var ib = el('div', 'ibar');
+      var ifill = el('div', 'ifill');
+      ifill.style.width = Math.round(r.integrity.score * 100) + '%';
+      if (r.integrity.score < 1) ifill.className = 'ifill part';
+      ib.appendChild(ifill);
+      tdI.appendChild(ib);
+      tr.appendChild(tdI);
+
       frag.appendChild(tr);
     }
     tbody.appendChild(frag);
@@ -364,7 +384,29 @@
     box.appendChild(os);
 
     var plan = el('div', 'd-sec');
-    plan.appendChild(el('h3', 'How to farm it: ' + r.farm_steps.length + ' steps'));
+    plan.appendChild(el('h3', 'Verdict: ' + r.verdict.kind));
+    var vbox = el('div', 'vbox');
+    vbox.appendChild(el('p', 'vnote', r.verdict.note));
+    var vdl = el('dl', 'kv');
+    var vpairs = [
+      ['Expected value', money(r.expected_value_usd)],
+      ['Implied value', money(r.implied_value_usd)],
+      ['Launch odds', r.launch_probability.toFixed(3)],
+      ['Value per $1 TVL', (r.verdict.ratio * 100).toFixed(1) + '¢'],
+      ['Capital locked', money(r.verdict.capital)],
+      ['Hold', r.verdict.hold_days + ' days'],
+      ['Record complete', Math.round(r.integrity.score * 100) + '%' + (r.integrity.missing.length ? ' · missing ' + r.integrity.missing.join(', ') : '')]
+    ];
+    for (var vp = 0; vp < vpairs.length; vp++) {
+      vdl.appendChild(el('dt', null, vpairs[vp][0]));
+      vdl.appendChild(el('dd', null, vpairs[vp][1]));
+    }
+    vbox.appendChild(vdl);
+    plan.appendChild(vbox);
+    box.appendChild(plan);
+
+    var plan2 = el('div', 'd-sec');
+    plan2.appendChild(el('h3', 'How to farm it: ' + r.farm_steps.length + ' steps'));
     var ol = el('ol', 'steps');
     for (var st = 0; st < r.farm_steps.length; st++) {
       var text = r.farm_steps[st];
@@ -382,8 +424,8 @@
       }
       ol.appendChild(li);
     }
-    plan.appendChild(ol);
-    box.appendChild(plan);
+    plan2.appendChild(ol);
+    box.appendChild(plan2);
   }
 
   // ---------- wiring ----------

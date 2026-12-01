@@ -16,6 +16,7 @@ import { buildBoard, MODEL_NAME, type BoardRow } from './lib/valuation.ts';
 import { fitModel, interceptMapOf, modelFromFit, type FitResult } from './lib/fit.ts';
 import { categoryOdds, priorMapOf } from './lib/odds.ts';
 import { laneCounts } from './lib/lanes.ts';
+import { integrityStrip } from './lib/integrity.ts';
 import { buildDossier } from './vendor/makefun-board.ts';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
@@ -61,6 +62,7 @@ function pagePayload(rows: BoardRow[], snapshot: Snapshot, fit: FitResult, oddsR
     floor_usd: snapshot.floor_usd,
     watchlist: snapshot.watchlist.length,
     lanes: laneCounts(snapshot.protocols),
+    integrity: integrityStrip(snapshot.protocols),
     model: {
       name: MODEL_NAME,
       coefficients: fit.coefficients,
@@ -69,6 +71,7 @@ function pagePayload(rows: BoardRow[], snapshot: Snapshot, fit: FitResult, oddsR
       n_total: fit.n_total,
       r2: fit.r2,
       loocv_r2: fit.loocv_r2,
+      two_fold: fit.two_fold,
       intercepts: fit.intercepts,
       category_odds: oddsRows,
       points: fit.points,
@@ -85,6 +88,8 @@ function pagePayload(rows: BoardRow[], snapshot: Snapshot, fit: FitResult, oddsR
       age_days: r.age_days,
       on_watchlist: r.on_watchlist,
       lane: r.lane,
+      integrity: r.integrity,
+      verdict: r.verdict,
       implied_value_usd: r.implied_value_usd,
       expected_value_usd: r.expected_value_usd,
       launch_probability: r.launch_probability,

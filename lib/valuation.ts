@@ -30,6 +30,8 @@ import { ageDays, indexBySlug, recordsToken, type Protocol, type Snapshot } from
 import { farmStepsFor } from './farm.ts';
 import { launchOdds, type Odds } from './odds.ts';
 import { laneOf, type Lane } from './lanes.ts';
+import { integrityOf, type Integrity } from './integrity.ts';
+import { verdictFor, type Verdict } from './verdict.ts';
 
 /** The fitted coefficients: log(mcap) = b0 + b1*log(tvl) + b2*log(age) + b3*log2(chains) + b4*growth. */
 export const MODEL = {
@@ -176,6 +178,10 @@ export interface BoardRow {
   token_status: 'pre-token' | 'trades';
   /** Which of the five lanes the row sits in. */
   lane: Lane;
+  /** How much of the row's record is present, 0-1, and what is missing. */
+  integrity: Integrity;
+  /** Whether the position is worth farming, and the ratio behind it. */
+  verdict: Verdict;
   on_watchlist: boolean;
   implied_value_usd: number;
   /** implied_value_usd x the launch probability: the board's ranking key. */
@@ -286,6 +292,8 @@ export function buildBoard(
     symbol: p.symbol,
     token_status: recordsToken(p) ? 'trades' : 'pre-token',
     lane: laneOf(p),
+    integrity: integrityOf(p),
+    verdict: verdictFor(p, s.expected_usd, s.age_days),
     on_watchlist: watch.has(p.slug),
     implied_value_usd: s.implied_usd,
     expected_value_usd: s.expected_usd,
