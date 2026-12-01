@@ -15,6 +15,7 @@ import { parseSnapshot, type Snapshot } from './lib/schema.ts';
 import { buildBoard, MODEL_NAME, type BoardRow } from './lib/valuation.ts';
 import { fitModel, interceptMapOf, modelFromFit, type FitResult } from './lib/fit.ts';
 import { categoryOdds, priorMapOf } from './lib/odds.ts';
+import { laneCounts } from './lib/lanes.ts';
 import { buildDossier } from './vendor/makefun-board.ts';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
@@ -59,6 +60,7 @@ function pagePayload(rows: BoardRow[], snapshot: Snapshot, fit: FitResult, oddsR
     source: snapshot.source,
     floor_usd: snapshot.floor_usd,
     watchlist: snapshot.watchlist.length,
+    lanes: laneCounts(snapshot.protocols),
     model: {
       name: MODEL_NAME,
       coefficients: fit.coefficients,
@@ -82,6 +84,7 @@ function pagePayload(rows: BoardRow[], snapshot: Snapshot, fit: FitResult, oddsR
       listed_at: r.listed_at,
       age_days: r.age_days,
       on_watchlist: r.on_watchlist,
+      lane: r.lane,
       implied_value_usd: r.implied_value_usd,
       expected_value_usd: r.expected_value_usd,
       launch_probability: r.launch_probability,

@@ -318,6 +318,26 @@ tbody td:last-child { padding-right: 26px; }
 .num.value { color: var(--text); font-weight: 600; }
 .num.odds { color: var(--accent, #7dd3fc); font-variant-numeric: tabular-nums; }
 .num.exp { color: var(--muted, #94a3b8); font-variant-numeric: tabular-nums; }
+
+/* ---------- the lane cell ---------- */
+
+.c-lane { width: 92px; }
+.d-lane { display: flex; align-items: center; gap: 9px; margin-top: 8px; flex-wrap: wrap; }
+.d-lane-note { font-size: 12px; color: var(--muted, #94a3b8); }
+.lane {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  border: 1px solid transparent;
+}
+.lane.launch { color: #6ee7b7; background: rgba(110,231,183,.10); border-color: rgba(110,231,183,.28); }
+.lane.trading { color: #93c5fd; background: rgba(147,197,253,.10); border-color: rgba(147,197,253,.26); }
+.lane.route { color: #c4b5fd; background: rgba(196,181,253,.10); border-color: rgba(196,181,253,.26); }
+.lane.receipt { color: #fcd34d; background: rgba(252,211,77,.10); border-color: rgba(252,211,77,.26); }
+.lane.company { color: #fca5a5; background: rgba(252,165,165,.10); border-color: rgba(252,165,165,.26); }
 .up { color: var(--up); }
 .down { color: var(--down); }
 

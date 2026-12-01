@@ -15,7 +15,7 @@
   var bySlug = {};
   for (var i = 0; i < rows.length; i++) bySlug[rows[i].slug] = rows[i];
 
-  var state = { q: '', chip: 'all', sort: 'rank', sel: null, view: 'split' };
+  var state = { q: '', chip: 'lane:launch', sort: 'rank', sel: null, view: 'split' };
 
   var $ = function (id) { return document.getElementById(id); };
 
@@ -128,16 +128,19 @@
   // ---------- the filter chips ----------
 
   function chipCounts() {
-    var cats = {}, chains = {};
+    var cats = {}, chains = {}, lanes = {};
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i];
       var c = r.category || 'Uncategorised';
       cats[c] = (cats[c] || 0) + 1;
+      lanes[r.lane] = (lanes[r.lane] || 0) + 1;
       for (var j = 0; j < r.chains.length; j++) chains[r.chains[j]] = (chains[r.chains[j]] || 0) + 1;
     }
     var topCats = Object.keys(cats).sort(function (a, b) { return cats[b] - cats[a]; }).slice(0, 6);
     var topChains = Object.keys(chains).sort(function (a, b) { return chains[b] - chains[a]; }).slice(0, 4);
-    return { cats: topCats, chains: topChains };
+    var laneOrder = ['launch', 'trading', 'route', 'receipt', 'company'];
+    var laneList = laneOrder.filter(function (l) { return lanes[l]; });
+    return { cats: topCats, chains: topChains, lanes: laneList, laneCounts: lanes };
   }
 
   var counts = chipCounts();
@@ -159,6 +162,9 @@
   }
   addChip('all', 'All ' + rows.length);
   addChip('watch', 'Watchlist ' + watchRows);
+  for (var ln = 0; ln < counts.lanes.length; ln++) {
+    addChip('lane:' + counts.lanes[ln], counts.lanes[ln] + ' ' + counts.laneCounts[counts.lanes[ln]]);
+  }
   for (var c = 0; c < counts.cats.length; c++) addChip('cat:' + counts.cats[c], counts.cats[c]);
   for (var ch = 0; ch < counts.chains.length; ch++) addChip('chain:' + counts.chains[ch], counts.chains[ch]);
 
@@ -168,6 +174,7 @@
     var q = state.q.toLowerCase();
     var out = rows.filter(function (r) {
       if (state.chip === 'watch' && !r.on_watchlist) return false;
+      if (state.chip.indexOf('lane:') === 0 && r.lane !== state.chip.slice(5)) return false;
       if (state.chip.indexOf('cat:') === 0 && (r.category || 'Uncategorised') !== state.chip.slice(4)) return false;
       if (state.chip.indexOf('chain:') === 0 && r.chains.indexOf(state.chip.slice(6)) < 0) return false;
       if (!q) return true;
@@ -219,6 +226,10 @@
 
       tr.appendChild(el('td', 'c-cat', r.category || 'Uncategorised'));
 
+      var tdLane = el('td', 'c-lane');
+      tdLane.appendChild(el('span', 'lane ' + r.lane, r.lane));
+      tr.appendChild(tdLane);
+
       var tdTvl = el('td', 'c-num');
       tdTvl.appendChild(el('span', 'num', money(r.tvl_usd)));
       tr.appendChild(tdTvl);
@@ -263,6 +274,15 @@
 
   // ---------- the detail view ----------
 
+  /** What each lane means, in one line, under the open protocol's name. */
+  var LANE_NOTE = {
+    launch: 'records no token and is not a product of one that trades — the radar\'s own claim',
+    trading: 'already trades, so its mcap is known and the model is scored against it',
+    route: 'a bridge: it moves an asset rather than issuing one',
+    receipt: 'a staking or restaking venue: a claim on an asset that already trades',
+    company: 'a centralised exchange: a firm, not a protocol awaiting a launch',
+  };
+
   function factorBar(label, value, max, fmt) {
     var row = el('div', 'factor');
     row.appendChild(el('div', 'fl', label));
@@ -294,6 +314,10 @@
     head.appendChild(el('div', 'd-rank', 'RANK ' + r.rank + (r.on_watchlist ? ' · ON THE WATCHLIST' : ' · FOUND BELOW THE FLOOR')));
     head.appendChild(el('h2', 'd-name', r.name));
     head.appendChild(el('div', 'd-meta', (r.category || 'Uncategorised') + ' · ' + chainLabel(r.chains)));
+    var laneLine = el('div', 'd-lane');
+    laneLine.appendChild(el('span', 'lane ' + r.lane, r.lane));
+    laneLine.appendChild(el('span', 'd-lane-note', LANE_NOTE[r.lane] || ''));
+    head.appendChild(laneLine);
     box.appendChild(head);
 
     var val = el('div', 'd-value');
