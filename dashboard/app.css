@@ -317,6 +317,7 @@ tbody td:last-child { padding-right: 26px; }
 
 .num.value { color: var(--text); font-weight: 600; }
 .num.odds { color: var(--accent, #7dd3fc); font-variant-numeric: tabular-nums; }
+.num.exp { color: var(--muted, #94a3b8); font-variant-numeric: tabular-nums; }
 .up { color: var(--up); }
 .down { color: var(--down); }
 

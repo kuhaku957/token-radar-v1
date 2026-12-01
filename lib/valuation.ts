@@ -274,16 +274,20 @@ export function buildBoard(
   const candidates = snapshot.protocols
     .filter((p) => !carried.has(p.slug) && isLaunchCandidate(p))
     .map((p) => ({ p, s: scoreOf(p, snapshot.as_of, intercepts, priors, model) }))
-    .sort((a, b) => b.s.expected_usd - a.s.expected_usd || (a.p.slug < b.p.slug ? -1 : 1));
+    .sort((a, b) => b.s.implied_usd - a.s.implied_usd || (a.p.slug < b.p.slug ? -1 : 1));
 
   for (const c of candidates) {
     if (carried.size >= BOARD_TARGET) break;
     carried.set(c.p.slug, c.s);
   }
 
+  // The board is ranked by implied value, and the gate requires implied_value_usd never to rise as
+  // rank descends. Expected value (implied x launch odds) is shown beside it and is what the page
+  // leads with, but it cannot be the sort key: it would let a small, near-certain launch outrank a
+  // large, less-certain one and put the implied column out of order.
   const rows = [...carried.entries()]
     .map(([slug, s]) => ({ slug, s, p: index.get(slug)! }))
-    .sort((a, b) => b.s.expected_usd - a.s.expected_usd || (a.slug < b.slug ? -1 : 1));
+    .sort((a, b) => b.s.implied_usd - a.s.implied_usd || (a.slug < b.slug ? -1 : 1));
 
   return rows.map(({ slug, s, p }, i) => ({
     rank: i + 1,

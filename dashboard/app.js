@@ -111,8 +111,8 @@
     ['Protocols ranked', String(rows.length), 'no token recorded'],
     ['Labelled rows fitted', String(M.n_labelled || 0), 'of ' + (M.n_total || 0) + ' protocols'],
     ['Fit R² / LOOCV', (M.r2 || 0).toFixed(3) + ' / ' + (M.loocv_r2 || 0).toFixed(3), 'leave-one-out, held out'],
-    ['Total expected value', money(totalExpected), 'value × launch odds'],
-    ['Top expected value', top ? money(top.expected_value_usd) : '—', top ? top.name + ' · p=' + top.launch_probability.toFixed(2) : '']
+    ['Total implied value', money(totalImplied), 'the board\'s own claim'],
+    ['Top implied value', top ? money(top.implied_value_usd) : '—', top ? top.name + ' · p=' + top.launch_probability.toFixed(2) + ' → ' + money(top.expected_value_usd) : '']
   ];
 
   var statBox = $('stats');
@@ -232,12 +232,16 @@
       tr.appendChild(tdAge);
 
       var tdV = el('td', 'c-num');
-      tdV.appendChild(el('span', 'num value', money(r.expected_value_usd)));
+      tdV.appendChild(el('span', 'num value', money(r.implied_value_usd)));
       tr.appendChild(tdV);
 
       var tdP = el('td', 'c-num');
       tdP.appendChild(el('span', 'num odds', r.launch_probability.toFixed(2)));
       tr.appendChild(tdP);
+
+      var tdE = el('td', 'c-num');
+      tdE.appendChild(el('span', 'num exp', money(r.expected_value_usd)));
+      tr.appendChild(tdE);
 
       frag.appendChild(tr);
     }
@@ -293,8 +297,8 @@
     box.appendChild(head);
 
     var val = el('div', 'd-value');
-    val.appendChild(el('span', 'big', money(r.expected_value_usd)));
-    val.appendChild(el('span', 'lbl', 'expected value = ' + money(r.implied_value_usd) + ' × ' + r.launch_probability.toFixed(2) + ' launch odds'));
+    val.appendChild(el('span', 'big', money(r.implied_value_usd)));
+    val.appendChild(el('span', 'lbl', 'implied value · × ' + r.launch_probability.toFixed(2) + ' launch odds = ' + money(r.expected_value_usd) + ' expected'));
     box.appendChild(val);
 
     var kvSec = el('div', 'd-sec');
