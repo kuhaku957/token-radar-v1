@@ -86,17 +86,22 @@
   // ---------- the header and the stats ----------
 
   var totalImplied = rows.reduce(function (a, r) { return a + r.implied_value_usd; }, 0);
+  var totalExpected = rows.reduce(function (a, r) { return a + r.expected_value_usd; }, 0);
   var watchRows = rows.filter(function (r) { return r.on_watchlist; }).length;
   var top = rows[0];
+  var M = D.model || {};
 
   $('sub').textContent = 'snapshot as of ' + D.as_of + ' · ' + rows.length + ' launch candidates ranked';
 
-  $('model-name').textContent = top ? top.score.model : '—';
+  $('model-name').textContent = M.name || (top ? top.score.model : '—');
 
-  var m = top ? top.score : null;
-  if (m) {
+  if (M.coefficients) {
+    var c = M.coefficients;
     $('model-factors').textContent =
-      'scale ×' + '0.85' + ' · prior ' + m.category_prior + ' · momentum · breadth · patience';
+      'log mcap = ' + c.b0 + ' + ' + c.b_tvl + '·log TVL ' +
+      (c.b_age < 0 ? '− ' : '+ ') + Math.abs(c.b_age) + '·log age ' +
+      '+ ' + c.b_chains + '·log₂ chains ' +
+      (c.b_growth < 0 ? '− ' : '+ ') + Math.abs(c.b_growth) + '·growth';
   }
 
   var srcEl = $('src');
@@ -104,10 +109,10 @@
 
   var stats = [
     ['Protocols ranked', String(rows.length), 'no token recorded'],
-    ['On the watchlist', String(watchRows), 'of ' + D.watchlist + ' named'],
-    ['Beyond the floor', String(rows.length - watchRows), 'found below it'],
-    ['Total implied value', money(totalImplied), 'the board\'s own claim'],
-    ['Top implied value', top ? money(top.implied_value_usd) : '—', top ? top.name : '']
+    ['Labelled rows fitted', String(M.n_labelled || 0), 'of ' + (M.n_total || 0) + ' protocols'],
+    ['Fit R² / LOOCV', (M.r2 || 0).toFixed(3) + ' / ' + (M.loocv_r2 || 0).toFixed(3), 'leave-one-out, held out'],
+    ['Total expected value', money(totalExpected), 'value × launch odds'],
+    ['Top expected value', top ? money(top.expected_value_usd) : '—', top ? top.name + ' · p=' + top.launch_probability.toFixed(2) : '']
   ];
 
   var statBox = $('stats');
@@ -176,6 +181,8 @@
     var sorters = {
       rank: function (a, b) { return a.rank - b.rank; },
       implied: function (a, b) { return b.implied_value_usd - a.implied_value_usd; },
+      expected: function (a, b) { return b.expected_value_usd - a.expected_value_usd; },
+      odds: function (a, b) { return b.launch_probability - a.launch_probability; },
       tvl: function (a, b) { return b.tvl_usd - a.tvl_usd; },
       growth: function (a, b) { return (b.change_7d === null ? -1e9 : b.change_7d) - (a.change_7d === null ? -1e9 : a.change_7d); },
       age: function (a, b) { return (b.age_days === null ? -1 : b.age_days) - (a.age_days === null ? -1 : a.age_days); }
@@ -225,8 +232,12 @@
       tr.appendChild(tdAge);
 
       var tdV = el('td', 'c-num');
-      tdV.appendChild(el('span', 'num value', money(r.implied_value_usd)));
+      tdV.appendChild(el('span', 'num value', money(r.expected_value_usd)));
       tr.appendChild(tdV);
+
+      var tdP = el('td', 'c-num');
+      tdP.appendChild(el('span', 'num odds', r.launch_probability.toFixed(2)));
+      tr.appendChild(tdP);
 
       frag.appendChild(tr);
     }
@@ -282,8 +293,8 @@
     box.appendChild(head);
 
     var val = el('div', 'd-value');
-    val.appendChild(el('span', 'big', money(r.implied_value_usd)));
-    val.appendChild(el('span', 'lbl', 'implied value'));
+    val.appendChild(el('span', 'big', money(r.expected_value_usd)));
+    val.appendChild(el('span', 'lbl', 'expected value = ' + money(r.implied_value_usd) + ' × ' + r.launch_probability.toFixed(2) + ' launch odds'));
     box.appendChild(val);
 
     var kvSec = el('div', 'd-sec');
@@ -305,16 +316,24 @@
     box.appendChild(kvSec);
 
     var fs = el('div', 'd-sec');
-    fs.appendChild(el('h3', 'The value model, factor by factor'));
+    fs.appendChild(el('h3', 'The value model, term by term'));
     var factors = el('div', 'factors');
-    factors.appendChild(factorBar('Scale ×0.85', 1, 1, money(r.score.scale_usd)));
-    factors.appendChild(factorBar('Category prior', r.score.category_prior, 1.6, '×' + r.score.category_prior.toFixed(2)));
-    factors.appendChild(factorBar('Momentum', r.score.momentum, 1.5, '×' + r.score.momentum.toFixed(3)));
-    factors.appendChild(factorBar('Breadth', r.score.breadth, 1.3, '×' + r.score.breadth.toFixed(3)));
-    factors.appendChild(factorBar('Patience', r.score.patience, 1, '×' + r.score.patience.toFixed(3)));
-    factors.appendChild(factorBar('Scarcity', r.score.scarcity, 1.3, '×' + r.score.scarcity.toFixed(3)));
+    factors.appendChild(factorBar('log TVL', r.score.log_tvl, 30, r.score.log_tvl.toFixed(2)));
+    factors.appendChild(factorBar('log age', r.score.log_age, 9, r.score.log_age.toFixed(2)));
+    factors.appendChild(factorBar('log₂ chains', r.score.log2_chains, 4, r.score.log2_chains.toFixed(2)));
+    factors.appendChild(factorBar('growth (clamped)', r.score.growth_clamped + 0.5, 1.5, r.score.growth_clamped.toFixed(3)));
+    factors.appendChild(factorBar('category intercept', r.score.category_intercept + 0.6, 1.2, r.score.category_intercept.toFixed(3)));
     fs.appendChild(factors);
     box.appendChild(fs);
+
+    var os = el('div', 'd-sec');
+    os.appendChild(el('h3', 'Launch odds'));
+    var of = el('div', 'factors');
+    of.appendChild(factorBar('category prior', r.score.odds_prior, 1, r.score.odds_prior.toFixed(3)));
+    of.appendChild(factorBar('age term', r.score.odds_age_term + 2, 4, r.score.odds_age_term.toFixed(3)));
+    of.appendChild(factorBar('growth term', r.score.odds_growth_term + 0.6, 1.2, r.score.odds_growth_term.toFixed(3)));
+    os.appendChild(of);
+    box.appendChild(os);
 
     var plan = el('div', 'd-sec');
     plan.appendChild(el('h3', 'How to farm it: ' + r.farm_steps.length + ' steps'));

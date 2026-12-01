@@ -12,7 +12,9 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSyn
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseSnapshot, type Snapshot } from './lib/schema.ts';
-import { buildBoard, type BoardRow } from './lib/valuation.ts';
+import { buildBoard, MODEL_NAME, type BoardRow } from './lib/valuation.ts';
+import { fitModel, interceptMapOf, modelFromFit, type FitResult } from './lib/fit.ts';
+import { categoryOdds, priorMapOf } from './lib/odds.ts';
 import { buildDossier } from './vendor/makefun-board.ts';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
@@ -51,12 +53,24 @@ function copyDir(from: string, to: string): string[] {
 }
 
 /** A list of rows as the table the page sorts, with every field the detail view shows. */
-function pagePayload(rows: BoardRow[], snapshot: Snapshot) {
+function pagePayload(rows: BoardRow[], snapshot: Snapshot, fit: FitResult, oddsRows: ReturnType<typeof categoryOdds>) {
   return {
     as_of: snapshot.as_of,
     source: snapshot.source,
     floor_usd: snapshot.floor_usd,
     watchlist: snapshot.watchlist.length,
+    model: {
+      name: MODEL_NAME,
+      coefficients: fit.coefficients,
+      lambda: fit.lambda,
+      n_labelled: fit.n_labelled,
+      n_total: fit.n_total,
+      r2: fit.r2,
+      loocv_r2: fit.loocv_r2,
+      intercepts: fit.intercepts,
+      category_odds: oddsRows,
+      points: fit.points,
+    },
     rows: rows.map((r) => ({
       rank: r.rank,
       slug: r.slug,
@@ -69,6 +83,8 @@ function pagePayload(rows: BoardRow[], snapshot: Snapshot) {
       age_days: r.age_days,
       on_watchlist: r.on_watchlist,
       implied_value_usd: r.implied_value_usd,
+      expected_value_usd: r.expected_value_usd,
+      launch_probability: r.launch_probability,
       score: r.score,
       farm_steps: r.farm_steps,
     })),
@@ -83,11 +99,20 @@ if (!existsSync(input)) {
 const out = argOf('output', process.env.MAKEFUN_OUTPUT_DIR ?? '/output');
 
 const snapshot = parseSnapshot(readFileSync(input, 'utf8'));
-const board = buildBoard(snapshot);
+
+// Fit the model to this snapshot's own labelled rows, then score with the fit rather than the
+// shipped constants: a fresh snapshot refits its coefficients and its category intercepts.
+const fit = fitModel(snapshot);
+const model = modelFromFit(fit);
+const intercepts = interceptMapOf(fit);
+const oddsRows = categoryOdds(snapshot);
+const priors = priorMapOf(oddsRows);
+const board = buildBoard(snapshot, intercepts, priors, model);
 
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, 'board.json'), `${JSON.stringify({ rows: board })}\n`);
-writeFileSync(join(out, 'data.js'), `window.RADAR=${JSON.stringify(pagePayload(board, snapshot))};\n`);
+writeFileSync(join(out, 'fit.json'), `${JSON.stringify({ ...fit, category_odds: oddsRows })}\n`);
+writeFileSync(join(out, 'data.js'), `window.RADAR=${JSON.stringify(pagePayload(board, snapshot, fit, oddsRows))};\n`);
 
 copyDir(join(HERE, 'dashboard'), join(out, 'dashboard'));
 copyDir(join(HERE, 'screenshots'), join(out, 'screenshots'));
@@ -95,4 +120,7 @@ copyDir(join(HERE, 'screenshots'), join(out, 'screenshots'));
 const dossier = buildDossier(out, { text_max_bytes: TEXT_MAX_BYTES, screenshots: SCREENSHOT_CAP });
 writeFileSync(join(out, 'dossier.json'), dossier);
 
-process.stdout.write(`token radar: ${board.length} rows, ${snapshot.watchlist.length} on the watchlist, ${dossier.length} bytes of dossier\n`);
+process.stdout.write(
+  `token radar: ${board.length} rows, ${snapshot.watchlist.length} on the watchlist, ` +
+  `fit R2=${fit.r2} LOOCV=${fit.loocv_r2} (n=${fit.n_labelled}), ${dossier.length} bytes of dossier\n`,
+);
